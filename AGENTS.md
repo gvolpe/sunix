@@ -100,7 +100,7 @@ Home Manager:
    nix build --print-out-paths --no-link .#homeConfigurations.<home_flake>.activationPackage
    ```
 
-3. Run `dix --output=json <old-generation> <new-output-paths...>`.
+3. Run `dix diff --output=json <old-generation> <new-output-paths...>` (dix 3.0.0 or newer).
 4. Parse dix JSON into `UpdateReport`.
 
 NixOS:
@@ -111,7 +111,7 @@ NixOS:
    nix build --print-out-paths --no-link .#nixosConfigurations.<nixos_flake>.config.system.build.toplevel
    ```
 
-2. Run `dix --output=json /run/current-system/ <new-output-paths...>`.
+2. Run `dix diff --output=json /run/current-system/ <new-output-paths...>` (dix 3.0.0 or newer).
 3. Parse dix JSON into `UpdateReport`.
 
 The `nix build` command is shared through `nix_build_output_paths`. Keep the shared command construction factored so Home Manager and NixOS do not drift.
@@ -186,6 +186,8 @@ For dix JSON parsing, support the known version entry shapes:
 - `changed` with `old` and `new`.
 - `added` or `removed` with `version`.
 - `amount_changed` with `version`, `old_amount`, and `new_amount`.
+
+Version names can be `null` in dix 3 output for unversioned paths; display them as `unknown`.
 
 Downgraded reports should display a higher old version and lower new version when the data allows it.
 

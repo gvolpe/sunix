@@ -93,7 +93,7 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "\${pkgs.dix}/bin/dix";
-        description = "Path to the dix executable. When unset, SUNix uses dix from PATH.";
+        description = "Path to the dix executable (version 3.0.0 or newer). When unset, SUNix uses dix from PATH.";
       };
 
       styleCss = lib.mkOption {

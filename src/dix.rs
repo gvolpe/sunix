@@ -99,12 +99,13 @@ fn build_diff_report(
     let dix_binary = dix_binary(config);
     let dix_output = run_command(
         Command::new(dix_binary)
+            .arg("diff")
             .arg("--output=json")
             .arg(old_path)
             .args(output_paths)
             .current_dir(flake_dir),
         &format!(
-            "{} --output=json {old_path} in {}",
+            "{} diff --output=json {old_path} in {}",
             dix_binary.display(),
             flake_dir.display()
         ),
@@ -281,9 +282,17 @@ pub struct DixVersionDiff {
 
 #[derive(Debug, Deserialize)]
 pub struct DixVersion {
+    #[serde(deserialize_with = "deserialize_version_name")]
     pub name: String,
     #[serde(default)]
     pub amount: Option<i64>,
+}
+
+fn deserialize_version_name<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<String, D::Error> {
+    // dix 3 uses null for store paths without a version.
+    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_else(|| "unknown".to_owned()))
 }
 
 impl DixReport {
@@ -403,6 +412,70 @@ mod tests {
         assert!(err.contains("could not find active Home Manager profile"));
         assert!(err.contains("/missing-home-manager-profile-one"));
         assert!(err.contains("/missing-home-manager-profile-two"));
+    }
+
+    #[test]
+    fn parses_dix_3_null_version_names() {
+        let report = parse_report_json(
+            r#"{
+              "diffs": [
+                {
+                  "name": "unversioned-added",
+                  "versions": [{"kind": "added", "version": {"name": null, "amount": 2}}],
+                  "status": "Added"
+                },
+                {
+                  "name": "unversioned-removed",
+                  "versions": [{"kind": "removed", "version": {"name": null, "amount": 1}}],
+                  "status": "Removed"
+                },
+                {
+                  "name": "unversioned-changed",
+                  "versions": [{"kind": "changed", "old": {"name": null, "amount": 1}, "new": {"name": "1.0", "amount": 1}}],
+                  "status": "Upgraded"
+                },
+                {
+                  "name": "unversioned-new",
+                  "versions": [{"kind": "changed", "old": {"name": "1.0", "amount": 1}, "new": {"name": null, "amount": 1}}],
+                  "status": "Changed"
+                },
+                {
+                  "name": "unversioned-amount",
+                  "versions": [{"kind": "amount_changed", "version": {"name": null}, "old_amount": 2, "new_amount": 1}],
+                  "status": "Changed"
+                }
+              ]
+            }"#,
+            "dix 3 output",
+            "test",
+        )
+        .unwrap();
+
+        assert_eq!(
+            item(group(&report, &ChangeStatus::Added), "unversioned-added").version,
+            "unknown x2"
+        );
+        assert_eq!(
+            item(
+                group(&report, &ChangeStatus::Removed),
+                "unversioned-removed"
+            )
+            .version,
+            "unknown"
+        );
+        let upgraded = item(
+            group(&report, &ChangeStatus::Upgraded),
+            "unversioned-changed",
+        );
+        assert_eq!(upgraded.version, "unknown -> 1.0");
+        assert_eq!(upgraded.old_version.as_deref(), Some("unknown"));
+        assert_eq!(upgraded.new_version.as_deref(), Some("1.0"));
+        let changed = group(&report, &ChangeStatus::Changed);
+        assert_eq!(item(changed, "unversioned-new").version, "1.0 -> unknown");
+        assert_eq!(
+            item(changed, "unversioned-amount").version,
+            "unknown (2 -> 1)"
+        );
     }
 
     #[test]

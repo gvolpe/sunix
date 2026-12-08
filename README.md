@@ -47,6 +47,8 @@ environment.systemPackages = [ inputs.sunix.packages.${system}.default ];
 
 Alternatively, it can also be installed via `cargo install sunix` (if that's preferable for some reason).
 
+Full reports require dix 3.0.0 or newer, available on `PATH` or configured via `dix_binary` (`settings.dixBinary` in Home Manager).
+
 ## Usage
 
 SUNix can be fully used via the following keyboard shortcuts:
@@ -70,17 +72,19 @@ Build plans are disabled by default. Set `enable_build_plans=true` in `sunix.tom
 
 SUNix reports can be exported as a PDF file or Markdown file. The latter is particularly useful to share on Pull Requests, e.g. https://github.com/gvolpe/nix-config/pull/334.
 
-The SUNix cli can also format `dix --output=json` into markdown directly from stdin:
+The SUNix cli can also format `dix diff --output=json` into markdown directly from stdin:
+
+Null version names for unversioned paths are displayed as `unknown`.
 
 ```console
-dix --output=json /path1 /path2 \
+dix diff --output=json /path1 /path2 \
   | sunix --markdown-report "NixOS .#flake"
 ```
 
 PDF reports are also supported by the cli:
 
 ```console
-dix --output=json /path1 /path2 \
+dix diff --output=json /path1 /path2 \
   | sunix --pdf-report "NixOS .#flake" > sunix-report.pdf
 ```
 
@@ -135,7 +139,7 @@ Unset or empty values use the defaults. In the Home Manager module, configure th
 The diff with the current system state is computed via `dix`. If it's not installed in your system, you can set the `dix_binary` option in the configuration file directly, e.g.
 
 ```toml
-dix_binary=/nix/store/6ziw66nh8a4b6nwrqmj0n80nsdxz5m61-dix-2.1.0/bin/dix
+dix_binary=/path/to/dix-3.0.0/bin/dix
 ```
 
 So that the `dix` binary is only available to SUNix.
@@ -191,7 +195,7 @@ You can achieve the same functionality directly in your terminal with these one-
 ```console
 nix build --print-out-paths --no-link \
   .#nixosConfigurations.<nixos_flake>.config.system.build.toplevel \
-  | xargs dix /run/current-system/
+  | xargs dix diff /run/current-system/
 ```
 
 The SUNix cli can also be used to get a Markdown report for Pull Requests:
@@ -200,7 +204,7 @@ The SUNix cli can also be used to get a Markdown report for Pull Requests:
 nix build --print-out-paths --no-link --refresh \
   --override-input nixpkgs "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst" \
   .#nixosConfigurations.<nixos_flake>.config.system.build.toplevel \
-  | xargs dix --output json /run/current-system/ \
+  | xargs dix diff --output json /run/current-system/ \
   | sunix --markdown-report "NixOS .#<nixos_flake>"
 ```
 
@@ -210,7 +214,7 @@ nix build --print-out-paths --no-link --refresh \
 nix build --print-out-paths --no-link --refresh \
   --override-input nixpkgs "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst" \
   .#homeConfigurations.<home_flake>.activationPackage \
-  | xargs -r dix --output json (readlink -f "$XDG_STATE_HOME/nix/profiles/home-manager")
+  | xargs -r dix diff --output json "$(readlink -f "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager")" \
   | sunix --markdown-report "Home Manager .#<home_flake>"
 ```
 
