@@ -4,6 +4,7 @@ use gtk::glib;
 
 use crate::cli::{CliReport, CliReportFormat};
 
+mod backend;
 mod build_plan;
 mod cli;
 mod command;
@@ -16,7 +17,11 @@ mod report_pdf;
 mod ui;
 
 fn main() -> glib::ExitCode {
-    let options = match cli::CliOptions::parse(std::env::args().skip(1)) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "backend") {
+        return glib::ExitCode::from(backend::run(&args[1..]));
+    }
+    let options = match cli::CliOptions::parse(args) {
         Ok(options) => options,
         Err(err) => {
             eprintln!("{err}");

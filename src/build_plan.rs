@@ -2,7 +2,7 @@ use std::sync::mpsc;
 
 use crate::command::run_command_with_logs;
 use crate::config::SunixConfig;
-use crate::dix::nix_build_command;
+use crate::dix::{nix_build_command, target_attribute};
 
 #[derive(Debug, Default)]
 pub(crate) struct BuildPlan {
@@ -18,23 +18,12 @@ pub(crate) fn build_plan(
     home_manager: bool,
     logs: mpsc::Sender<String>,
 ) -> Result<BuildPlan, String> {
-    let (directory, attr) = if home_manager {
-        (
-            config.home_flake_dir(),
-            format!(
-                ".#homeConfigurations.{}.activationPackage",
-                config.home_flake
-            ),
-        )
+    let directory = if home_manager {
+        config.home_flake_dir()
     } else {
-        (
-            config.nixos_flake_dir(),
-            format!(
-                ".#nixosConfigurations.{}.config.system.build.toplevel",
-                config.nixos_flake
-            ),
-        )
+        config.nixos_flake_dir()
     };
+    let attr = target_attribute(config, home_manager);
     let mut command = nix_build_command(config, &attr, directory);
     command
         .arg("--dry-run")

@@ -193,6 +193,9 @@ mod tests {
             groups: vec![ChangeGroup {
                 status: ChangeStatus::Changed,
                 items: vec![PackageChange {
+                    has_omitted_versions: false,
+                    size_delta_bytes: None,
+                    versions: vec![],
                     name: "pkg|name".to_owned(),
                     version: "1\\2\n3".to_owned(),
                     old_version: None,
@@ -216,6 +219,9 @@ mod tests {
                 ChangeGroup {
                     status: ChangeStatus::Added,
                     items: vec![PackageChange {
+                        has_omitted_versions: false,
+                        size_delta_bytes: None,
+                        versions: vec![],
                         name: "ripgrep".to_owned(),
                         version: "14.1.1".to_owned(),
                         old_version: None,
@@ -226,6 +232,9 @@ mod tests {
                 ChangeGroup {
                     status: ChangeStatus::Upgraded,
                     items: vec![PackageChange {
+                        has_omitted_versions: false,
+                        size_delta_bytes: None,
+                        versions: vec![],
                         name: "linux".to_owned(),
                         version: "6.12.1 -> 6.12.2".to_owned(),
                         old_version: Some("6.12.1".to_owned()),

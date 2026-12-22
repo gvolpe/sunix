@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
 
+pub use crate::model::{DixVersion, DixVersionDiff};
 use serde::Deserialize;
 
-use crate::command::{run_command, run_command_with_logs};
+use crate::command::run_command_with_logs;
 use crate::config::SunixConfig;
 use crate::format::{format_signed_bytes, format_version_change, format_versions};
 use crate::model::{
@@ -15,6 +16,20 @@ use crate::model::{
 };
 
 const DEMO_FLAKE: &str = "demo";
+
+pub(crate) fn target_attribute(config: &SunixConfig, home: bool) -> String {
+    if home {
+        format!(
+            ".#homeConfigurations.{}.activationPackage",
+            config.home_flake
+        )
+    } else {
+        format!(
+            ".#nixosConfigurations.{}.config.system.build.toplevel",
+            config.nixos_flake
+        )
+    }
+}
 
 pub fn demo_report() -> UpdateReport {
     parse_report_json(
@@ -44,10 +59,7 @@ fn home_manager_report(
             old_generation_path.display()
         )
     })?;
-    let attr = format!(
-        ".#homeConfigurations.{}.activationPackage",
-        config.home_flake
-    );
+    let attr = target_attribute(config, true);
 
     build_diff_report(
         config,
@@ -71,10 +83,7 @@ fn nixos_report(
     logs: Option<&mpsc::Sender<String>>,
 ) -> Result<UpdateReport, String> {
     let flake_dir = config.nixos_flake_dir();
-    let attr = format!(
-        ".#nixosConfigurations.{}.config.system.build.toplevel",
-        config.nixos_flake
-    );
+    let attr = target_attribute(config, false);
 
     build_diff_report(
         config,
@@ -94,27 +103,54 @@ fn build_diff_report(
     flake: &str,
     logs: Option<&mpsc::Sender<String>>,
 ) -> Result<UpdateReport, String> {
-    let output_paths = nix_build_output_paths(config, attr, flake_dir, logs)?;
+    build_diff_artifact(config, flake_dir, attr, old_path, flake, logs)
+        .map(|(report, _)| report)
+        .map_err(|(_, message)| message)
+}
+
+pub(crate) fn build_diff_artifact(
+    config: &SunixConfig,
+    flake_dir: &Path,
+    attr: &str,
+    old_path: &str,
+    flake: &str,
+    logs: Option<&mpsc::Sender<String>>,
+) -> Result<(UpdateReport, Vec<String>), (&'static str, String)> {
+    let output_paths = nix_build_output_paths(config, attr, flake_dir, logs).map_err(|e| {
+        (
+            if e.starts_with("malformed_output:") {
+                "malformed_output"
+            } else {
+                "build_failed"
+            },
+            e,
+        )
+    })?;
 
     let dix_binary = dix_binary(config);
-    let dix_output = run_command(
+    let dix_output = run_command_with_logs(
         Command::new(dix_binary)
             .arg("diff")
             .arg("--output=json")
             .arg(old_path)
-            .args(output_paths)
+            .args(&output_paths)
             .current_dir(flake_dir),
         &format!(
             "{} diff --output=json {old_path} in {}",
             dix_binary.display(),
             flake_dir.display()
         ),
-    )?;
-    let json = String::from_utf8_lossy(&dix_output.stdout);
-    parse_report_json(&json, &format!("dix output for `{flake}`"), flake)
+        logs,
+    )
+    .map_err(|e| ("diff_failed", e))?;
+    let json = std::str::from_utf8(&dix_output.stdout)
+        .map_err(|e| ("malformed_output", format!("dix output is not UTF-8: {e}")))?;
+    parse_report_json(json, &format!("dix output for `{flake}`"), flake)
+        .map(|report| (report, output_paths))
+        .map_err(|e| ("malformed_output", e))
 }
 
-fn nix_build_output_paths(
+pub(crate) fn nix_build_output_paths(
     config: &SunixConfig,
     attr: &str,
     flake_dir: &Path,
@@ -128,16 +164,23 @@ fn nix_build_output_paths(
         &format!("nix build {attr} in {}", flake_dir.display()),
         logs,
     )?;
-    let output_paths = String::from_utf8_lossy(&output.stdout)
+    let text = std::str::from_utf8(&output.stdout).map_err(|e| format!("malformed_output: {e}"))?;
+    let output_paths = text
         .split_whitespace()
         .map(ToOwned::to_owned)
         .collect::<Vec<_>>();
 
     if output_paths.is_empty() {
         return Err(format!(
-            "nix build {attr} in {} did not print an output path",
+            "malformed_output: nix build {attr} in {} did not print an output path",
             flake_dir.display()
         ));
+    }
+    if output_paths
+        .iter()
+        .any(|path| !path.starts_with("/nix/store/"))
+    {
+        return Err("malformed_output: nix build printed an invalid store path".into());
     }
 
     Ok(output_paths)
@@ -155,6 +198,15 @@ pub(crate) fn nix_build_command(config: &SunixConfig, attr: &str, flake_dir: &Pa
         .arg(attr)
         .current_dir(flake_dir);
     command
+}
+
+pub(crate) fn baseline_path(home: bool) -> Result<PathBuf, String> {
+    if home {
+        current_home_manager_generation_path()
+    } else {
+        fs::canonicalize("/run/current-system")
+            .map_err(|e| format!("cannot resolve /run/current-system: {e}"))
+    }
 }
 
 fn current_home_manager_generation_path() -> Result<PathBuf, String> {
@@ -221,7 +273,7 @@ fn resolve_current_home_manager_generation_path(candidates: &[PathBuf]) -> Resul
     ))
 }
 
-fn dix_binary(config: &SunixConfig) -> &Path {
+pub(crate) fn dix_binary(config: &SunixConfig) -> &Path {
     config
         .dix_binary
         .as_deref()
@@ -262,37 +314,7 @@ struct DixDiff {
     #[serde(default)]
     has_omitted_versions: bool,
     #[serde(default)]
-    size_delta: i64,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DixVersionDiff {
-    pub kind: String,
-    #[serde(default)]
-    pub version: Option<DixVersion>,
-    #[serde(default)]
-    pub old: Option<DixVersion>,
-    #[serde(default)]
-    pub new: Option<DixVersion>,
-    #[serde(default)]
-    pub old_amount: Option<i64>,
-    #[serde(default)]
-    pub new_amount: Option<i64>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DixVersion {
-    #[serde(deserialize_with = "deserialize_version_name")]
-    pub name: String,
-    #[serde(default)]
-    pub amount: Option<i64>,
-}
-
-fn deserialize_version_name<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<String, D::Error> {
-    // dix 3 uses null for store paths without a version.
-    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_else(|| "unknown".to_owned()))
+    size_delta: Option<i64>,
 }
 
 impl DixReport {
@@ -347,11 +369,17 @@ impl DixDiff {
         };
 
         PackageChange {
+            has_omitted_versions: self.has_omitted_versions,
             name: self.name,
             version: format_versions(&self.versions, self.has_omitted_versions),
             old_version: version_change.old,
             new_version: version_change.new,
-            size: format_signed_bytes(self.size_delta),
+            size: self
+                .size_delta
+                .map(format_signed_bytes)
+                .unwrap_or_else(|| "unknown".to_owned()),
+            size_delta_bytes: self.size_delta,
+            versions: self.versions,
         }
     }
 }

@@ -7,6 +7,9 @@ pub struct UpdateReport {
 
 #[derive(Clone, Debug)]
 pub struct PackageChange {
+    pub has_omitted_versions: bool,
+    pub size_delta_bytes: Option<i64>,
+    pub versions: Vec<DixVersionDiff>,
     pub name: String,
     pub version: String,
     pub old_version: Option<String>,
@@ -18,6 +21,28 @@ pub struct PackageChange {
 pub struct VersionChange {
     pub old: Option<String>,
     pub new: Option<String>,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct DixVersionDiff {
+    pub kind: String,
+    pub version: Option<DixVersion>,
+    pub old: Option<DixVersion>,
+    pub new: Option<DixVersion>,
+    pub old_amount: Option<i64>,
+    pub new_amount: Option<i64>,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct DixVersion {
+    pub name: Option<String>,
+    pub amount: Option<i64>,
+}
+
+impl DixVersion {
+    pub fn display_name(&self) -> &str {
+        self.name.as_deref().unwrap_or("unknown")
+    }
 }
 
 #[derive(Clone, Debug)]

@@ -75,7 +75,57 @@ impl CliOptions {
 }
 
 pub fn usage() -> &'static str {
-    "Usage: sunix [--demo]\n       sunix --markdown-report <title>\n       sunix --pdf-report <title>\n\nOptions:\n  --demo                     Show the Demo button regardless of show_demo config\n  --markdown-report <title>  Read dix JSON from stdin and write a Markdown report to stdout\n  --pdf-report <title>       Read dix JSON from stdin and write a PDF report to stdout\n  --version                  Show the version\n  -h, --help                 Show this help"
+    "Usage: sunix [--demo]\n       sunix --markdown-report <title>\n       sunix --pdf-report <title>\n       sunix backend info\n       sunix backend <report|plan> --target <home|nixos> --format <json|ndjson>\n       sunix backend demo --format <json|ndjson>\n\nOptions:\n  --demo                     Show the Demo button regardless of show_demo config\n  --markdown-report <title>  Read dix JSON from stdin and write a Markdown report to stdout\n  --pdf-report <title>       Read dix JSON from stdin and write a PDF report to stdout\n  --version                  Show the version\n  -h, --help                 Show this help"
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct BackendOptions {
+    pub operation: String,
+    pub target: Option<String>,
+    pub ndjson: bool,
+}
+
+impl BackendOptions {
+    pub fn parse(args: &[String]) -> Result<Self, String> {
+        let operation = args
+            .first()
+            .filter(|s| matches!(s.as_str(), "info" | "report" | "plan" | "demo"))
+            .ok_or("expected backend operation: info, report, plan, or demo")?
+            .clone();
+        let mut target = None;
+        let mut format = None;
+        let mut rest = args[1..].iter();
+        while let Some(flag) = rest.next() {
+            let slot = match flag.as_str() {
+                "--target" => &mut target,
+                "--format" => &mut format,
+                _ => return Err(format!("unsupported backend argument `{flag}`")),
+            };
+            if slot.is_some() {
+                return Err(format!("duplicate argument `{flag}`"));
+            }
+            *slot = Some(
+                rest.next()
+                    .ok_or_else(|| format!("{flag} requires a value"))?
+                    .clone(),
+            );
+        }
+        if matches!(operation.as_str(), "report" | "plan") {
+            if !matches!(target.as_deref(), Some("home" | "nixos")) {
+                return Err("--target must be home or nixos".into());
+            }
+        } else if target.is_some() {
+            return Err("--target is only valid for report and plan".into());
+        }
+        if !matches!(format.as_deref(), None | Some("json" | "ndjson")) {
+            return Err("--format must be json or ndjson".into());
+        }
+        Ok(Self {
+            operation,
+            target,
+            ndjson: format.as_deref() == Some("ndjson"),
+        })
+    }
 }
 
 #[cfg(test)]

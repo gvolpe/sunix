@@ -21,6 +21,8 @@ let
   includedDirs = [
     "assets"
     "src"
+    "tests"
+    "docs"
   ];
 
   source = lib.cleanSourceWith {

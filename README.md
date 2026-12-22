@@ -69,6 +69,20 @@ Reports are cached during the same SUNix session, so reports aren't re-evaluated
 
 Build plans are disabled by default. Set `enable_build_plans=true` in `sunix.toml`, or `programs.sunix.settings.enableBuildPlans = true` in Home Manager, to reveal a **Build plan** button under each configuration and enable the plan shortcuts. This UI-only preview runs `nix build --dry-run` with the same nixpkgs override as the full report, showing derivations to build, paths to download, and download/unpacked size estimates. It includes build dependencies and omits paths already available locally; it is a quick option to avoid full builds. Plans are evaluated on each opening and can be refreshed. Use **Full report** to build the generation and view its package changes (or reopen its cached report).
 
+### Headless backend
+
+SUNix provides a versioned JSON/NDJSON API for QML dashboards and other process-based frontends, without initializing GTK or requiring a display:
+
+```console
+sunix backend info
+sunix backend report --target home --format json
+sunix backend report --target nixos --format ndjson
+sunix backend plan --target home --format ndjson
+sunix backend demo --format json
+```
+
+See the [backend API contract](docs/backend-api.md) for result schemas, progress events, error codes, cancellation, and fixtures. Reports build and compare generations; plans use a dry run. Neither activates a generation.
+
 ### Exports
 
 SUNix reports can be exported as a PDF file or Markdown file. The latter is particularly useful to share on Pull Requests, e.g. https://github.com/gvolpe/nix-config/pull/334.

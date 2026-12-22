@@ -1,12 +1,193 @@
 use std::io::{self, BufRead, BufReader, Read};
+use std::os::fd::AsRawFd;
+use std::os::unix::process::CommandExt;
 use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::mpsc;
 use std::thread;
+use std::time::Duration;
 
 const MAX_COMMAND_OUTPUT_CHARS: usize = 4_000;
 
-pub(crate) fn run_command(command: &mut Command, description: &str) -> Result<Output, String> {
-    run_command_with_logs(command, description, None)
+static BACKEND: AtomicBool = AtomicBool::new(false);
+static SIGNAL: AtomicI32 = AtomicI32::new(0);
+static CANCELLED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn termination_signal(signal: libc::c_int) {
+    SIGNAL.store(signal, Ordering::Relaxed);
+}
+
+pub(crate) fn enable_backend() {
+    BACKEND.store(true, Ordering::Relaxed);
+    // SAFETY: the handler only stores a lock-free atomic value. Installed once,
+    // before the backend starts worker threads; GTK never uses this path.
+    unsafe {
+        libc::signal(
+            libc::SIGTERM,
+            termination_signal as *const () as libc::sighandler_t,
+        );
+        libc::signal(
+            libc::SIGINT,
+            termination_signal as *const () as libc::sighandler_t,
+        );
+        libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0);
+    }
+}
+
+pub(crate) fn cancel() {
+    CANCELLED.store(true, Ordering::Relaxed);
+}
+
+pub(crate) fn stdout_closed() -> bool {
+    let mut poll = libc::pollfd {
+        fd: libc::STDOUT_FILENO,
+        events: 0,
+        revents: 0,
+    };
+    // SAFETY: poll borrows one initialized descriptor record for this call.
+    unsafe {
+        libc::poll(&mut poll, 1, 0);
+    }
+    poll.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0
+}
+pub(crate) fn cancellation_status() -> Option<u8> {
+    let signal = SIGNAL.load(Ordering::Relaxed);
+    if signal != 0 {
+        Some((128 + signal) as u8)
+    } else if CANCELLED.load(Ordering::Relaxed) {
+        Some(130)
+    } else {
+        None
+    }
+}
+
+fn nonblocking(stream: &impl AsRawFd) -> io::Result<()> {
+    // SAFETY: fcntl operates on the borrowed, live pipe descriptor.
+    let flags = unsafe { libc::fcntl(stream.as_raw_fd(), libc::F_GETFL) };
+    if flags < 0
+        || unsafe { libc::fcntl(stream.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+fn drain(
+    stream: &mut impl Read,
+    output: &mut Vec<u8>,
+    logs: Option<&mpsc::Sender<String>>,
+) -> io::Result<()> {
+    let mut buffer = [0; 8192];
+    // Bound each pass so a noisy child cannot delay cancellation indefinitely.
+    for _ in 0..32 {
+        match stream.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => {
+                output.extend_from_slice(&buffer[..n]);
+                if let Some(logs) = logs {
+                    send_log_lines(logs, &buffer[..n]);
+                }
+            }
+            Err(err) if err.kind() == io::ErrorKind::WouldBlock => break,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(())
+}
+
+fn run_backend_command(
+    command: &mut Command,
+    description: &str,
+    logs: Option<&mpsc::Sender<String>>,
+) -> Result<Output, String> {
+    if cancellation_status().is_some() {
+        return Err("cancelled".into());
+    }
+    if let Some(logs) = logs {
+        let _ = logs.send(format!("$ {description}"));
+    }
+    let mut child = command
+        .process_group(0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|err| {
+            if err.kind() == io::ErrorKind::NotFound {
+                format!("missing_dependency: failed to run {description}: {err}")
+            } else {
+                format!("failed to run {description}: {err}")
+            }
+        })?;
+    let group = child.id() as i32;
+    let mut stdout = child.stdout.take().expect("piped stdout");
+    let mut stderr = child.stderr.take().expect("piped stderr");
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let result = (|| {
+        nonblocking(&stdout)
+            .and_then(|()| nonblocking(&stderr))
+            .map_err(|e| e.to_string())?;
+        loop {
+            drain(&mut stdout, &mut out, None)
+                .and_then(|()| drain(&mut stderr, &mut err, logs))
+                .map_err(|e| e.to_string())?;
+            if cancellation_status().is_some() {
+                return Err("cancelled".to_owned());
+            }
+            // Observe exit without reaping: retain the PID until group cleanup,
+            // so its process-group ID cannot be reused by an unrelated process.
+            let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+            let waited = unsafe {
+                libc::waitid(
+                    libc::P_PID,
+                    child.id(),
+                    &mut info,
+                    libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+                )
+            };
+            if waited < 0 {
+                return Err(io::Error::last_os_error().to_string());
+            }
+            if unsafe { info.si_pid() } != 0 {
+                return Ok(());
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+    })();
+    // Each operation owns this process group. Also close descendants' inherited
+    // pipes after normal leader exit; no reader threads can remain blocked.
+    // SAFETY: negative PID addresses only the group created for this child.
+    unsafe {
+        libc::kill(-group, libc::SIGKILL);
+    }
+    let status = child.wait().map_err(|e| e.to_string())?;
+    // As a subreaper, also reap descendants adopted from this process group.
+    loop {
+        let waited = unsafe { libc::waitpid(-group, std::ptr::null_mut(), 0) };
+        if waited < 0 && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+            continue;
+        }
+        if waited < 0 {
+            break;
+        }
+    }
+    drain(&mut stdout, &mut out, None).map_err(|e| e.to_string())?;
+    drain(&mut stderr, &mut err, logs).map_err(|e| e.to_string())?;
+    let output = Output {
+        status: {
+            result?;
+            status
+        },
+        stdout: out,
+        stderr: err,
+    };
+    if output.status.success() {
+        Ok(output)
+    } else {
+        Err(command_failure(description, &output))
+    }
 }
 
 pub(crate) fn run_command_with_logs(
@@ -14,6 +195,9 @@ pub(crate) fn run_command_with_logs(
     description: &str,
     logs: Option<&mpsc::Sender<String>>,
 ) -> Result<Output, String> {
+    if BACKEND.load(std::sync::atomic::Ordering::Relaxed) {
+        return run_backend_command(command, description, logs);
+    }
     let Some(logs) = logs else {
         return run_command_buffered(command, description);
     };

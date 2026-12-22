@@ -96,7 +96,7 @@ fn compact_downgrade_versions(versions: &[DixVersionDiff]) -> Option<VersionChan
                 version
                     .version
                     .as_ref()
-                    .map(|version| compact_single_version(&version.name))
+                    .map(|version| compact_single_version(version.display_name()))
             } else {
                 None
             }
@@ -202,7 +202,7 @@ fn compact_changed_version_pair(version: &DixVersionDiff) -> Option<(String, Str
     let old = version.old.as_ref()?;
     let new = version.new.as_ref()?;
 
-    Some(compact_pair(&old.name, &new.name))
+    Some(compact_pair(old.display_name(), new.display_name()))
 }
 
 fn compact_pair(old: &str, new: &str) -> (String, String) {
@@ -261,7 +261,7 @@ fn compact_version_with_kind(versions: &[DixVersionDiff], kind: &str) -> Option<
         .iter()
         .filter(|version| version.kind == kind)
         .filter_map(|version| version.version.as_ref())
-        .map(|version| compact_single_version(&version.name))
+        .map(|version| compact_single_version(version.display_name()))
         .min_by_key(|version| version.len())
 }
 
@@ -285,7 +285,9 @@ fn format_version(version: &DixVersionDiff) -> String {
             {
                 format!(
                     "{} ({} -> {})",
-                    package_version.name, old_amount, new_amount
+                    package_version.display_name(),
+                    old_amount,
+                    new_amount
                 )
             } else {
                 format_missing_version(version)
@@ -330,8 +332,8 @@ fn format_version(version: &DixVersionDiff) -> String {
 
 fn format_named_version(version: &DixVersion) -> String {
     match version.amount {
-        Some(amount) if amount > 1 => format!("{} x{}", version.name, amount),
-        _ => version.name.clone(),
+        Some(amount) if amount > 1 => format!("{} x{}", version.display_name(), amount),
+        _ => version.display_name().to_owned(),
     }
 }
 

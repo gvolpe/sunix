@@ -613,6 +613,9 @@ mod tests {
             groups: vec![ChangeGroup {
                 status: crate::model::ChangeStatus::Upgraded,
                 items: vec![PackageChange {
+                    has_omitted_versions: false,
+                    size_delta_bytes: None,
+                    versions: vec![],
                     name: "linux".to_owned(),
                     version: "6.12.1 -> 6.12.2".to_owned(),
                     old_version: Some("6.12.1".to_owned()),
