@@ -32,6 +32,7 @@ modules = [ inputs.sunix.homeModules.default ];
       homeFlake = "niri";
       nixosFlake = "aorus";
       styleCss = null;
+      useDuxTheme = true;
       showDemo = false;
       enableBuildPlans = true;
     };
@@ -150,13 +151,35 @@ Set `show_demo=true` to reveal a "Demo" button that renders the bundled `sample.
 
 ### Style
 
-SUNix uses the bundled `assets/style.css` by default. If you'd like to use a custom CSS file, set the following option:
+SUNix uses the bundled `assets/style.css` layout. When available, it automatically
+uses [dux-shell's generated GTK colors](https://duxlabs.dev/docs/dankmaterialshell/application-themes/)
+(formerly DankMaterialShell / DMS) from
+`$XDG_CONFIG_HOME/gtk-4.0/dank-colors.css`, falling back to
+`~/.config/gtk-4.0/dank-colors.css` when `XDG_CONFIG_HOME` is unset.
+Enable GTK palette generation in dux-shell's app theming settings first; SUNix
+does not require changing your global GTK theme or importing the palette into
+`gtk.css`.
+
+Palette changes are picked up within two seconds while SUNix is open, including
+light/dark switches. Missing, unreadable, or incomplete palettes fall back to the
+bundled colors. Package success, warning, and changed colors retain SUNix's
+semantic colors, with darker variants on light surfaces.
+
+To keep the bundled colors, set:
+
+```toml
+use_dux_theme=false
+```
+
+In Home Manager, use `programs.sunix.settings.useDuxTheme = false`.
+
+If you'd like to use a custom CSS file, set the following option:
 
 ```toml
 style_css=/path/to/custom-style.css
 ```
 
-**NOTE**: this should be a full replacement, so a good starting point would be to copy `assets/style.css` and make your own adjustments.
+**NOTE**: this should be a full replacement, so a good starting point would be to copy `assets/style.css` and make your own adjustments. Setting `style_css` takes precedence over dux-shell integration.
 
 ## Develop
 

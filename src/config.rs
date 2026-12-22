@@ -14,6 +14,7 @@ pub struct SunixConfig {
     pub nixpkgs_url: String,
     pub dix_binary: Option<PathBuf>,
     pub style_css: Option<PathBuf>,
+    pub use_dux_theme: bool,
     pub show_demo: bool,
     pub enable_build_plans: bool,
 }
@@ -87,6 +88,7 @@ fn parse_config(content: &str, source: &Path) -> Result<SunixConfig, String> {
     );
     let dix_binary = optional_path_field(&values, "dix_binary");
     let style_css = optional_path_field(&values, "style_css");
+    let use_dux_theme = default_bool_field(&values, "use_dux_theme", true, source)?;
     let show_demo = optional_bool_field(&values, "show_demo", source)?;
     let enable_build_plans = optional_bool_field(&values, "enable_build_plans", source)?;
 
@@ -100,6 +102,7 @@ fn parse_config(content: &str, source: &Path) -> Result<SunixConfig, String> {
         nixpkgs_url,
         dix_binary,
         style_css,
+        use_dux_theme,
         show_demo,
         enable_build_plans,
     })
@@ -145,8 +148,18 @@ fn optional_bool_field(
     field: &str,
     source: &Path,
 ) -> Result<bool, String> {
+    default_bool_field(values, field, false, source)
+}
+
+fn default_bool_field(
+    values: &HashMap<String, String>,
+    field: &str,
+    default: bool,
+    source: &Path,
+) -> Result<bool, String> {
     match values.get(field).map(|value| value.trim()) {
-        None | Some("") | Some("false") => Ok(false),
+        None | Some("") => Ok(default),
+        Some("false") => Ok(false),
         Some("true") => Ok(true),
         Some(value) => Err(format!(
             "{} has invalid optional `{field}` value `{value}`; expected true or false",
@@ -216,6 +229,29 @@ fn expand_home_path(value: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_dux_theme_preference() {
+        for (setting, expected) in [
+            ("", true),
+            ("use_dux_theme=", true),
+            ("use_dux_theme=true", true),
+            ("use_dux_theme='false' # disabled", false),
+        ] {
+            let config = parse_config(
+                &format!("flake_dir=/tmp/flake\nhome_flake=home\nnixos_flake=host\n{setting}\n"),
+                Path::new("sunix.toml"),
+            )
+            .unwrap();
+            assert_eq!(config.use_dux_theme, expected);
+        }
+        let err = parse_config(
+            "flake_dir=/tmp/flake\nhome_flake=home\nnixos_flake=host\nuse_dux_theme=yes\n",
+            Path::new("sunix.toml"),
+        )
+        .unwrap_err();
+        assert!(err.contains("invalid optional `use_dux_theme` value `yes`"));
+    }
 
     #[test]
     fn parses_build_plan_opt_in() {

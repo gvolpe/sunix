@@ -21,6 +21,7 @@ let
     nixpkgs_url = settings.nixpkgsUrl;
     dix_binary = settings.dixBinary;
     style_css = settings.styleCss;
+    use_dux_theme = settings.useDuxTheme;
     show_demo = settings.showDemo;
     enable_build_plans = settings.enableBuildPlans;
   };
@@ -103,6 +104,15 @@ in
         description = ''
           Path to a custom GTK CSS file to use instead of SUNix's bundled
           stylesheet.
+        '';
+      };
+
+      useDuxTheme = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Use dux-shell's generated GTK palette when available, following palette
+          changes while SUNix is open. Ignored when settings.styleCss is set.
         '';
       };
 

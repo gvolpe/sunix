@@ -1,12 +1,39 @@
+/* SUNix palette defaults; dux-shell may override these named colors. */
+@define-color sunix_text #e7ebef;
+@define-color sunix_accent #9ec5ff;
+@define-color sunix_muted #aeb7c2;
+@define-color sunix_warning #ffd39e;
+@define-color sunix_error #ffb3b3;
+@define-color sunix_dim #8d98a6;
+@define-color sunix_keycap #dce3ea;
+@define-color sunix_detail #c2cad3;
+@define-color sunix_success #9fe3a8;
+@define-color sunix_tag #d7e7ff;
+@define-color sunix_removed #ff9b9b;
+@define-color sunix_changed #ead982;
+@define-color sunix_empty #7f8b98;
+@define-color sunix_branch #66717d;
+@define-color sunix_background rgb(25, 28, 31);
+@define-color sunix_border rgb(222, 226, 230);
+@define-color sunix_overlay rgb(255, 255, 255);
+@define-color sunix_accent_fill rgb(82, 145, 224);
+@define-color sunix_accent_border rgb(158, 197, 255);
+@define-color sunix_inset rgb(0, 0, 0);
+@define-color sunix_success_fill rgb(63, 185, 106);
+@define-color sunix_removed_fill rgb(224, 82, 82);
+@define-color sunix_warning_fill rgb(224, 156, 82);
+@define-color sunix_changed_fill rgb(214, 188, 84);
+@define-color sunix_handle rgb(174, 183, 194);
+
 window.update-popup {
   background: transparent;
 }
 
 .updates-root {
-  background-color: rgba(25, 28, 31, 0.98);
-  border: 1px solid rgba(222, 226, 230, 0.16);
+  background-color: alpha(@sunix_background, 0.98);
+  border: 1px solid alpha(@sunix_border, 0.16);
   border-radius: 8px;
-  color: #e7ebef;
+  color: @sunix_text;
   font-family: "Inter", "Cantarell", "Noto Sans", sans-serif;
   font-size: 18px;
   min-width: 960px;
@@ -30,10 +57,10 @@ window.update-popup {
 }
 
 .chooser-button {
-  background-color: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(222, 226, 230, 0.18);
+  background-color: alpha(@sunix_overlay, 0.06);
+  border: 1px solid alpha(@sunix_border, 0.18);
   border-radius: 6px;
-  color: #e7ebef;
+  color: @sunix_text;
   font-size: 20px;
   font-weight: 700;
   min-height: 56px;
@@ -42,20 +69,20 @@ window.update-popup {
 }
 
 .chooser-button:hover {
-  background-color: rgba(255, 255, 255, 0.10);
-  border-color: rgba(222, 226, 230, 0.28);
+  background-color: alpha(@sunix_overlay, 0.10);
+  border-color: alpha(@sunix_border, 0.28);
 }
 
 .chooser-button:active {
-  background-color: rgba(82, 145, 224, 0.16);
-  border-color: rgba(158, 197, 255, 0.42);
+  background-color: alpha(@sunix_accent_fill, 0.16);
+  border-color: alpha(@sunix_accent_border, 0.42);
 }
 
 .plan-button {
-  background-color: rgba(82, 145, 224, 0.09);
-  border: 1px solid rgba(158, 197, 255, 0.22);
+  background-color: alpha(@sunix_accent_fill, 0.09);
+  border: 1px solid alpha(@sunix_accent_border, 0.22);
   border-radius: 6px;
-  color: #9ec5ff;
+  color: @sunix_accent;
   font-size: 16px;
   font-weight: 700;
   min-height: 38px;
@@ -63,12 +90,12 @@ window.update-popup {
 }
 
 .plan-button:hover {
-  background-color: rgba(82, 145, 224, 0.18);
-  border-color: rgba(158, 197, 255, 0.42);
+  background-color: alpha(@sunix_accent_fill, 0.18);
+  border-color: alpha(@sunix_accent_border, 0.42);
 }
 
 .plan-note {
-  color: #aeb7c2;
+  color: @sunix_muted;
   font-size: 16px;
   margin-top: 14px;
 }
@@ -79,8 +106,8 @@ window.update-popup {
 }
 
 .plan-card {
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(222, 226, 230, 0.12);
+  background-color: alpha(@sunix_overlay, 0.035);
+  border: 1px solid alpha(@sunix_border, 0.12);
   border-radius: 8px;
   padding: 16px 22px;
 }
@@ -95,12 +122,12 @@ window.update-popup {
   font-weight: 700;
 }
 
-.plan-build { color: #ffd39e; }
-.plan-download { color: #9ec5ff; }
-.plan-unknown { color: #ffb3b3; }
+.plan-build { color: @sunix_warning; }
+.plan-download { color: @sunix_accent; }
+.plan-unknown { color: @sunix_error; }
 
 .plan-estimate {
-  color: #aeb7c2;
+  color: @sunix_muted;
   font-size: 16px;
   margin-bottom: 8px;
 }
@@ -109,16 +136,16 @@ window.update-popup {
 .plan-section-title { font-size: 22px; font-weight: 800; }
 
 .plan-path-list {
-  background-color: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(222, 226, 230, 0.10);
+  background-color: alpha(@sunix_overlay, 0.025);
+  border: 1px solid alpha(@sunix_border, 0.10);
   border-radius: 6px;
 }
 
 .plan-path-row { padding: 12px 18px; }
-.plan-path-row + .plan-path-row { border-top: 1px solid rgba(222, 226, 230, 0.07); }
+.plan-path-row + .plan-path-row { border-top: 1px solid alpha(@sunix_border, 0.07); }
 .plan-package-name { font-size: 18px; font-weight: 700; }
-.plan-package-path { color: #8d98a6; font-family: monospace; font-size: 13px; }
-.plan-details { color: #aeb7c2; font-size: 16px; }
+.plan-package-path { color: @sunix_dim; font-family: monospace; font-size: 13px; }
+.plan-details { color: @sunix_muted; font-size: 16px; }
 .plan-output { font-family: monospace; font-size: 13px; padding: 16px 0; }
 .plan-empty { padding: 36px 16px; }
 
@@ -127,14 +154,14 @@ window.update-popup {
 }
 
 .key-hint {
-  color: #8d98a6;
+  color: @sunix_dim;
 }
 
 .keycap {
-  background-color: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(222, 226, 230, 0.16);
+  background-color: alpha(@sunix_overlay, 0.055);
+  border: 1px solid alpha(@sunix_border, 0.16);
   border-radius: 5px;
-  color: #dce3ea;
+  color: @sunix_keycap;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-size: 14px;
   font-weight: 800;
@@ -143,7 +170,7 @@ window.update-popup {
 }
 
 .key-hint-label {
-  color: #8d98a6;
+  color: @sunix_dim;
   font-size: 14px;
   font-weight: 700;
 }
@@ -174,8 +201,8 @@ window.update-popup {
 }
 
 .loading-log {
-  background-color: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(222, 226, 230, 0.12);
+  background-color: alpha(@sunix_inset, 0.24);
+  border: 1px solid alpha(@sunix_border, 0.12);
   border-radius: 6px;
   margin: 4px 24px 0 24px;
   min-height: 120px;
@@ -183,7 +210,7 @@ window.update-popup {
 }
 
 .loading-log-line {
-  color: #c2cad3;
+  color: @sunix_detail;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-size: 15px;
   min-height: 20px;
@@ -195,24 +222,24 @@ window.update-popup {
 }
 
 .message-body {
-  color: #c2cad3;
+  color: @sunix_detail;
   font-size: 20px;
   line-height: 1.35;
 }
 
 .message-body.loading {
-  color: #aeb7c2;
+  color: @sunix_muted;
   font-size: 22px;
   font-weight: 700;
 }
 
 .loading-prefix,
 .loading-suffix {
-  color: #aeb7c2;
+  color: @sunix_muted;
 }
 
 .message-body.error {
-  color: #ffb3b3;
+  color: @sunix_error;
 }
 
 .message-actions {
@@ -229,24 +256,24 @@ window.update-popup {
 }
 
 .header-icon-button {
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(222, 226, 230, 0.10);
+  background-color: alpha(@sunix_overlay, 0.035);
+  border: 1px solid alpha(@sunix_border, 0.10);
   border-radius: 6px;
-  color: #8d98a6;
+  color: @sunix_dim;
   min-height: 44px;
   min-width: 44px;
   padding: 0;
 }
 
 .header-icon-button:hover {
-  background-color: rgba(255, 255, 255, 0.06);
-  border-color: rgba(222, 226, 230, 0.16);
-  color: #e7ebef;
+  background-color: alpha(@sunix_overlay, 0.06);
+  border-color: alpha(@sunix_border, 0.16);
+  color: @sunix_text;
 }
 
 .header-icon-button:active {
-  background-color: rgba(82, 145, 224, 0.14);
-  border-color: rgba(158, 197, 255, 0.38);
+  background-color: alpha(@sunix_accent_fill, 0.14);
+  border-color: alpha(@sunix_accent_border, 0.38);
 }
 
 .header-icon-button image {
@@ -254,18 +281,18 @@ window.update-popup {
 }
 
 .export-menu {
-  background-color: rgba(25, 28, 31, 0.98);
-  border: 1px solid rgba(222, 226, 230, 0.16);
+  background-color: alpha(@sunix_background, 0.98);
+  border: 1px solid alpha(@sunix_border, 0.16);
   border-radius: 6px;
   min-width: 460px;
   padding: 6px;
 }
 
 .export-path {
-  background-color: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(222, 226, 230, 0.14);
+  background-color: alpha(@sunix_inset, 0.22);
+  border: 1px solid alpha(@sunix_border, 0.14);
   border-radius: 5px;
-  color: #e7ebef;
+  color: @sunix_text;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-size: 14px;
   min-height: 36px;
@@ -273,7 +300,7 @@ window.update-popup {
 }
 
 .export-path:focus {
-  border-color: rgba(158, 197, 255, 0.42);
+  border-color: alpha(@sunix_accent_border, 0.42);
 }
 
 .export-formats {
@@ -288,7 +315,7 @@ window.update-popup {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 5px;
-  color: #e7ebef;
+  color: @sunix_text;
   font-size: 16px;
   font-weight: 700;
   min-height: 36px;
@@ -297,17 +324,17 @@ window.update-popup {
 }
 
 .export-option:hover {
-  background-color: rgba(255, 255, 255, 0.06);
-  border-color: rgba(222, 226, 230, 0.14);
+  background-color: alpha(@sunix_overlay, 0.06);
+  border-color: alpha(@sunix_border, 0.14);
 }
 
 .export-option:focus {
-  background-color: rgba(82, 145, 224, 0.14);
-  border-color: rgba(158, 197, 255, 0.42);
+  background-color: alpha(@sunix_accent_fill, 0.14);
+  border-color: alpha(@sunix_accent_border, 0.42);
 }
 
 .export-status {
-  color: #8d98a6;
+  color: @sunix_dim;
   font-size: 14px;
   font-weight: 700;
   min-height: 22px;
@@ -315,11 +342,11 @@ window.update-popup {
 }
 
 .export-status.success {
-  color: #9fe3a8;
+  color: @sunix_success;
 }
 
 .export-status.error {
-  color: #ffb3b3;
+  color: @sunix_error;
 }
 
 .title {
@@ -328,7 +355,7 @@ window.update-popup {
 }
 
 .subtitle {
-  color: #aeb7c2;
+  color: @sunix_muted;
   font-size: 24px;
 }
 
@@ -346,15 +373,15 @@ window.update-popup {
 
 .subtitle-kind,
 .subtitle-suffix {
-  color: #aeb7c2;
+  color: @sunix_muted;
   font-weight: 700;
 }
 
 .flake-tag {
-  background-color: rgba(82, 145, 224, 0.18);
-  border: 1px solid rgba(158, 197, 255, 0.34);
+  background-color: alpha(@sunix_accent_fill, 0.18);
+  border: 1px solid alpha(@sunix_accent_border, 0.34);
   border-radius: 5px;
-  color: #d7e7ff;
+  color: @sunix_tag;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-size: 22px;
   font-weight: 800;
@@ -372,7 +399,7 @@ window.update-popup {
 }
 
 .no-changes {
-  color: #9fe3a8;
+  color: @sunix_success;
   font-size: 24px;
   font-weight: 800;
   padding: 0;
@@ -380,28 +407,28 @@ window.update-popup {
 
 .summary-count.added {
   background: transparent;
-  color: #9fe3a8;
+  color: @sunix_success;
 }
 
 .summary-count.removed {
   background: transparent;
-  color: #ff9b9b;
+  color: @sunix_removed;
 }
 
 .summary-count.upgraded {
   background: transparent;
-  color: #9ec5ff;
+  color: @sunix_accent;
 }
 
 .summary-count.downgraded {
   background: transparent;
-  color: #ffd39e;
+  color: @sunix_warning;
 }
 
 .summary-count.changed,
 .summary-count.other {
   background: transparent;
-  color: #ead982;
+  color: @sunix_changed;
 }
 
 .section {
@@ -416,24 +443,24 @@ window.update-popup {
 }
 
 .section-title.added {
-  color: #9fe3a8;
+  color: @sunix_success;
 }
 
 .section-title.removed {
-  color: #ff9b9b;
+  color: @sunix_removed;
 }
 
 .section-title.upgraded {
-  color: #9ec5ff;
+  color: @sunix_accent;
 }
 
 .section-title.downgraded {
-  color: #ffd39e;
+  color: @sunix_warning;
 }
 
 .section-title.changed,
 .section-title.other {
-  color: #ead982;
+  color: @sunix_changed;
 }
 
 .updates-list {
@@ -442,8 +469,8 @@ window.update-popup {
 }
 
 .changes-grid {
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(222, 226, 230, 0.10);
+  background-color: alpha(@sunix_overlay, 0.035);
+  border: 1px solid alpha(@sunix_border, 0.10);
   border-radius: 6px;
   margin-left: 16px;
   margin-right: 16px;
@@ -451,7 +478,7 @@ window.update-popup {
 }
 
 .header-cell {
-  color: #8d98a6;
+  color: @sunix_dim;
   font-size: 22px;
   font-weight: 800;
   padding: 0 16px 12px 16px;
@@ -466,37 +493,37 @@ window.update-popup {
 }
 
 .version-cell {
-  color: #c2cad3;
+  color: @sunix_detail;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
 }
 
 .size-cell.added {
-  color: #9fe3a8;
+  color: @sunix_success;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-weight: 700;
 }
 
 .size-cell.removed {
-  color: #ff9b9b;
+  color: @sunix_removed;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-weight: 700;
 }
 
 .size-cell.upgraded {
-  color: #9ec5ff;
+  color: @sunix_accent;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-weight: 700;
 }
 
 .size-cell.downgraded {
-  color: #ffd39e;
+  color: @sunix_warning;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-weight: 700;
 }
 
 .size-cell.changed,
 .size-cell.other {
-  color: #ead982;
+  color: @sunix_changed;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-weight: 700;
 }
@@ -510,33 +537,33 @@ window.update-popup {
 }
 
 .status.added {
-  background-color: rgba(63, 185, 106, 0.16);
-  color: #9fe3a8;
+  background-color: alpha(@sunix_success_fill, 0.16);
+  color: @sunix_success;
 }
 
 .status.removed {
-  background-color: rgba(224, 82, 82, 0.16);
-  color: #ff9b9b;
+  background-color: alpha(@sunix_removed_fill, 0.16);
+  color: @sunix_removed;
 }
 
 .status.upgraded {
-  background-color: rgba(82, 145, 224, 0.16);
-  color: #9ec5ff;
+  background-color: alpha(@sunix_accent_fill, 0.16);
+  color: @sunix_accent;
 }
 
 .status.downgraded {
-  background-color: rgba(224, 156, 82, 0.16);
-  color: #ffd39e;
+  background-color: alpha(@sunix_warning_fill, 0.16);
+  color: @sunix_warning;
 }
 
 .status.changed,
 .status.other {
-  background-color: rgba(214, 188, 84, 0.16);
-  color: #ead982;
+  background-color: alpha(@sunix_changed_fill, 0.16);
+  color: @sunix_changed;
 }
 
 .empty {
-  color: #7f8b98;
+  color: @sunix_empty;
   padding: 16px;
 }
 
@@ -549,28 +576,28 @@ window.update-popup {
 }
 
 .metric-branch {
-  color: #66717d;
+  color: @sunix_branch;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-size: 18px;
   font-weight: 700;
 }
 
 .metric-label {
-  color: #8d98a6;
+  color: @sunix_dim;
   font-size: 18px;
   font-weight: 800;
 }
 
 .metric-value {
-  color: #e7ebef;
+  color: @sunix_text;
   font-family: "CaskaydiaMono Nerd Font", "JetBrains Mono", monospace;
   font-size: 18px;
   font-weight: 700;
 }
 
 .resize-handle {
-  border-bottom: 4px solid rgba(174, 183, 194, 0.65);
-  border-right: 4px solid rgba(174, 183, 194, 0.65);
+  border-bottom: 4px solid alpha(@sunix_handle, 0.65);
+  border-right: 4px solid alpha(@sunix_handle, 0.65);
   margin-left: 16px;
   margin-top: 12px;
   min-height: 36px;

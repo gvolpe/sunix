@@ -1,7 +1,5 @@
-use std::fs;
 use std::rc::Rc;
 
-use gtk::gdk;
 use gtk::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
@@ -14,12 +12,14 @@ mod messages;
 mod navigation;
 mod report;
 mod state;
+mod style;
 mod widgets;
 
 use chooser::show_chooser;
 use messages::show_config_error;
 use navigation::connect_keyboard_shortcuts;
 use state::AppState;
+use style::{load_css, prepare_style_css};
 
 const APP_ID: &str = "com.gvolpe.Sunix";
 const APP_TITLE: &str = "Software Updates for Nix";
@@ -35,7 +35,6 @@ const REPORT_MIN_WINDOW_WIDTH: i32 = 960;
 const REPORT_MIN_WINDOW_HEIGHT: i32 = 760;
 const REPORT_WINDOW_WIDTH: i32 = 1040;
 const REPORT_WINDOW_HEIGHT: i32 = 980;
-const CSS: &str = include_str!("../assets/style.css");
 
 pub fn run(config: Result<SunixConfig, String>) -> gtk::glib::ExitCode {
     let (config, style_css) = prepare_style_css(config);
@@ -46,55 +45,6 @@ pub fn run(config: Result<SunixConfig, String>) -> gtk::glib::ExitCode {
     app.connect_activate(move |app| build_ui(app, Rc::clone(&state)));
 
     app.run_with_args(&["sunix"])
-}
-
-#[derive(Clone, Debug)]
-enum StyleCss {
-    Default,
-    Custom(String),
-}
-
-fn prepare_style_css(
-    config: Result<SunixConfig, String>,
-) -> (Result<SunixConfig, String>, StyleCss) {
-    match config {
-        Ok(config) => {
-            let Some(path) = config.style_css.clone() else {
-                return (Ok(config), StyleCss::Default);
-            };
-
-            match fs::read_to_string(&path) {
-                Ok(css) => (Ok(config), StyleCss::Custom(css)),
-                Err(err) => (
-                    Err(format!(
-                        "failed to read style_css {}: {err}",
-                        path.display()
-                    )),
-                    StyleCss::Default,
-                ),
-            }
-        }
-        Err(message) => (Err(message), StyleCss::Default),
-    }
-}
-
-fn load_css(style_css: &StyleCss) {
-    let provider = gtk::CssProvider::new();
-    let css = match style_css {
-        StyleCss::Default => CSS,
-        StyleCss::Custom(css) => css,
-    };
-
-    #[allow(deprecated)]
-    provider.load_from_data(css);
-
-    if let Some(display) = gdk::Display::default() {
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
-    }
 }
 
 fn build_ui(app: &gtk::Application, state: Rc<AppState>) {
