@@ -125,7 +125,7 @@ nixos_flake_dir=$HOME/workspace/nixos-config
 The Home Manager configuration is built via:
 
 ```console
-nix build --print-out-paths --no-link \
+nix build --print-out-paths --no-link --no-write-lock-file \
   --override-input nixpkgs "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst" \
   --refresh \
   .#homeConfigurations.<home_flake>.activationPackage
@@ -134,7 +134,7 @@ nix build --print-out-paths --no-link \
 Whereas the NixOS configuration is built via:
 
 ```console
-nix build --print-out-paths --no-link \
+nix build --print-out-paths --no-link --no-write-lock-file \
   --override-input nixpkgs "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst" \
   --refresh \
   .#nixosConfigurations.<nixos_flake>.config.system.build.toplevel
@@ -145,9 +145,43 @@ Both builds refresh fetched inputs and override the configured `nixpkgs` input. 
 ```toml
 nixpkgs_input=nixpkgs
 nixpkgs_url=https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst
+nixpkgs_override=flake
 ```
 
-Unset or empty values use the defaults. In the Home Manager module, configure these as `programs.sunix.settings.nixpkgsInput` and `programs.sunix.settings.nixpkgsUrl`.
+Unset or empty values use the defaults. In the Home Manager module, configure these as `programs.sunix.settings.nixpkgsInput`, `programs.sunix.settings.nixpkgsUrl`, and `programs.sunix.settings.nixpkgsOverride`. Standard flakes keep using `--override-input`, including nested input paths such as `nix-config/nixpkgs`. An unmatched override is reported as an error.
+
+#### Tack configurations
+
+For a flake that loads nixpkgs through Tack, select `tack` mode. For example, when `sxm-flake` consumes a `nix-config` flake whose Tack pin is named `nixpkgs`:
+
+```toml
+nixpkgs_override=tack
+nixpkgs_input=nix-config/nixpkgs
+```
+
+Or in Home Manager:
+
+```nix
+programs.sunix.settings = {
+  nixpkgsOverride = "tack";
+  nixpkgsInput = "nix-config/nixpkgs";
+};
+```
+
+The final path component names the Tack pin; preceding components traverse ordinary flake inputs. For a Tack pin in the root flake, use `nixpkgs_input=nixpkgs`. Nested Tack dependency paths are not supported by this traversal.
+
+The target flake must accept `tackOverrides` and pass it to its resolver:
+
+```nix
+outputs = args @ { self, ... }:
+  let
+    inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
+  in {
+    # Define outputs using inputs.nixpkgs, etc.
+  };
+```
+
+SUNix fetches `nixpkgs_url` as a flake and re-evaluates the target's outputs with `tackOverrides.<pin>` set to that replacement, then re-evaluates its ancestor flakes with the updated input. This uses `nix build --impure --expr` for both reports and build plans. Missing flake inputs, Tack lock files, or pins produce an error. Neither mode edits `flake.lock` or Tack pins, and neither activates a generation. Existing inputs remain pinned; only the selected nixpkgs input is replaced. Restart SUNix after changing settings to clear cached reports.
 
 ### Diff
 

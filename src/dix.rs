@@ -9,7 +9,7 @@ pub use crate::model::{DixVersion, DixVersionDiff};
 use serde::Deserialize;
 
 use crate::command::run_command_with_logs;
-use crate::config::SunixConfig;
+use crate::config::{NixpkgsOverride, SunixConfig};
 use crate::format::{format_signed_bytes, format_version_change, format_versions};
 use crate::model::{
     ChangeGroup, ChangeStatus, PackageChange, PathSummary, ReportTotals, UpdateReport,
@@ -164,6 +164,7 @@ pub(crate) fn nix_build_output_paths(
         &format!("nix build {attr} in {}", flake_dir.display()),
         logs,
     )?;
+    check_nixpkgs_override(&output.stderr)?;
     let text = std::str::from_utf8(&output.stdout).map_err(|e| format!("malformed_output: {e}"))?;
     let output_paths = text
         .split_whitespace()
@@ -191,13 +192,60 @@ pub(crate) fn nix_build_command(config: &SunixConfig, attr: &str, flake_dir: &Pa
     command
         .arg("build")
         .arg("--no-link")
-        .arg("--override-input")
-        .arg(&config.nixpkgs_input)
-        .arg(&config.nixpkgs_url)
+        .arg("--no-write-lock-file")
         .arg("--refresh")
-        .arg(attr)
         .current_dir(flake_dir);
+    match config.nixpkgs_override {
+        NixpkgsOverride::Flake => {
+            command
+                .arg("--override-input")
+                .arg(&config.nixpkgs_input)
+                .arg(&config.nixpkgs_url)
+                .arg(attr);
+        }
+        NixpkgsOverride::Tack => {
+            let input_path = nix_string_list(config.nixpkgs_input.split('/'));
+            let attribute_path = nix_string_list(attr.trim_start_matches(".#").split('.'));
+            let expression = format!(
+                "({}) {{ flake = builtins.getFlake (builtins.toString ./.); inputPath = {input_path}; replacement = builtins.getFlake {}; attributePath = {attribute_path}; }}",
+                include_str!("tack_override.nix"),
+                nix_string(&config.nixpkgs_url),
+            );
+            command.arg("--impure").arg("--expr").arg(expression);
+        }
+    }
     command
+}
+
+fn nix_string(value: &str) -> String {
+    format!(
+        "\"{}\"",
+        value
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace("${", "\\${")
+            .replace('\n', "\\n")
+            .replace('\r', "\\r")
+            .replace('\t', "\\t")
+    )
+}
+
+fn nix_string_list<'a>(values: impl Iterator<Item = &'a str>) -> String {
+    format!(
+        "[ {} ]",
+        values.map(nix_string).collect::<Vec<_>>().join(" ")
+    )
+}
+
+pub(crate) fn check_nixpkgs_override(stderr: &[u8]) -> Result<(), String> {
+    let text = String::from_utf8_lossy(stderr);
+    if text.lines().any(|line| {
+        line.contains("has an override for a non-existent input")
+            || (line.contains("--override-input") && line.contains("does not match any input"))
+    }) {
+        return Err("nixpkgs override did not match a flake input; check nixpkgs_input, or set nixpkgs_override=tack for a flake using tackOverrides".into());
+    }
+    Ok(())
 }
 
 pub(crate) fn baseline_path(home: bool) -> Result<PathBuf, String> {
@@ -387,6 +435,14 @@ impl DixDiff {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quotes_nix_strings_without_interpolating_config_values() {
+        assert_eq!(
+            nix_string("a\"b\\c${throw \"oops\"}\n\r\t"),
+            "\"a\\\"b\\\\c\\${throw \\\"oops\\\"}\\n\\r\\t\""
+        );
+    }
 
     #[test]
     fn parses_dix_sample_report() {

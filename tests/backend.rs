@@ -137,6 +137,7 @@ fn headless_demo_and_info_are_single_json_envelopes() {
     assert_eq!(records(&output).len(), 1);
     let info = terminal(&output)["data"].clone();
     assert_eq!(info["backend_api_version"], 1);
+    assert_eq!(info["nixpkgs_override"], "flake");
     assert_eq!(info["preferences"]["enable_build_plans"], true);
     assert_eq!(
         info["targets"][0]["flake_directory"],
@@ -209,6 +210,7 @@ fn reports_preserve_unknowns_nulls_versions_and_numeric_bytes() {
     assert!(arguments.starts_with(f.root.join("home").to_str().unwrap()));
     assert!(arguments.contains("--override-input\ncustom\npath:/fixture/nixpkgs\n"));
     assert!(arguments.contains("--no-link"));
+    assert!(arguments.contains("--no-write-lock-file"));
     assert!(arguments.contains(".#homeConfigurations.alice.activationPackage"));
     let json_output = f
         .command(&["report", "--target", "home"])
@@ -220,6 +222,61 @@ fn reports_preserve_unknowns_nulls_versions_and_numeric_bytes() {
     assert_eq!(terminal(&json_output)["data"]["groups"], json!([]));
     assert!(terminal(&json_output)["data"]["paths"].is_null());
     assert!(!json_output.stderr.is_empty());
+}
+
+#[test]
+fn tack_home_report_and_both_plans_use_expression_overrides() {
+    use std::io::Write;
+    let f = Fixture::new();
+    let mut config = fs::OpenOptions::new()
+        .append(true)
+        .open(f.root.join("config/sunix/sunix.toml"))
+        .unwrap();
+    writeln!(
+        config,
+        "nixpkgs_override=tack\nnixpkgs_input=nix-config/nixpkgs"
+    )
+    .unwrap();
+    // A NixOS report needs /run/current-system, which is absent in build sandboxes.
+    for (operation, target) in [("report", "home"), ("plan", "home"), ("plan", "nixos")] {
+        let output = f.output(&[operation, "--target", target]);
+        assert!(output.status.success(), "{:?}", records(&output));
+        let arguments = fs::read_to_string(f.root.join("args")).unwrap();
+        assert!(arguments.contains("--impure\n--expr\n"));
+        assert!(!arguments.contains("--override-input\n"));
+        assert!(arguments.contains("inputPath = [ \"nix-config\" \"nixpkgs\" ]"));
+        assert!(arguments.contains("replacement = builtins.getFlake \"path:/fixture/nixpkgs\""));
+        assert!(arguments.contains(if target == "home" {
+            "[ \"homeConfigurations\" \"alice\" \"activationPackage\" ]"
+        } else {
+            "[ \"nixosConfigurations\" \"host\" \"config\" \"system\" \"build\" \"toplevel\" ]"
+        }));
+    }
+    assert_eq!(
+        terminal(&f.output(&["info"]))["data"]["nixpkgs_override"],
+        "tack"
+    );
+}
+
+#[test]
+fn unmatched_flake_overrides_fail_reports_and_plans() {
+    let f = Fixture::new();
+    for operation in ["report", "plan"] {
+        let output = f
+            .command(&[operation, "--target", "home"])
+            .env("SUNIX_TEST_MODE", "unmatched")
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let result = terminal(&output);
+        assert_eq!(result["type"], "error");
+        assert!(
+            result["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("nixpkgs_override=tack")
+        );
+    }
 }
 
 #[test]

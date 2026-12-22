@@ -9,6 +9,9 @@ elif [ "$SUNIX_TEST_MODE" = fail ]; then
   exit 7
 elif [ "$SUNIX_TEST_MODE" = malformed ]; then
   printf 'not a store path\n'
+elif [ "$SUNIX_TEST_MODE" = unmatched ]; then
+  printf "warning: input 'nix-config' has an override for a non-existent input 'nixpkgs'\n" >&2
+  printf '/nix/store/fixture-new\n'
 else
   case " $* " in
     *' --dry-run '*) printf '%s\n' "$SUNIX_TEST_PLAN" >&2 ;;

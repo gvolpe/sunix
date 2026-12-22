@@ -2,7 +2,7 @@ use std::sync::mpsc;
 
 use crate::command::run_command_with_logs;
 use crate::config::SunixConfig;
-use crate::dix::{nix_build_command, target_attribute};
+use crate::dix::{check_nixpkgs_override, nix_build_command, target_attribute};
 
 #[derive(Debug, Default)]
 pub(crate) struct BuildPlan {
@@ -36,6 +36,7 @@ pub(crate) fn build_plan(
         &format!("nix build --dry-run {attr} in {}", directory.display()),
         Some(&logs),
     )?;
+    check_nixpkgs_override(&output.stderr)?;
     Ok(parse_build_plan(&String::from_utf8_lossy(&output.stderr)))
 }
 

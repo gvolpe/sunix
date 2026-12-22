@@ -18,7 +18,7 @@ sunix backend demo --format json
 
 `enable_build_plans` is a frontend visibility preference. An explicit `backend plan` request works even when it is false. `demo` needs no config, baseline, Nix, dix, network, or display. It always renders the bundled sample, regardless of `show_demo`.
 
-Reports resolve the baseline, run the shared `nix build --no-link --print-out-paths` command, then `dix diff --output=json`. Home Manager resolves the active profile using the normal XDG/per-user fallback; NixOS resolves `/run/current-system`. Plans use the same build command and overrides with `--dry-run --log-format raw`. These operations never switch/activate generations, but report builds can download/build store paths and both operations may refresh inputs or update a flake lock according to Nix's normal behavior.
+Reports resolve the baseline, run the shared `nix build --no-link --no-write-lock-file --print-out-paths` command, then `dix diff --output=json`. Home Manager resolves the active profile using the normal XDG/per-user fallback; NixOS resolves `/run/current-system`. Plans use the same build command and overrides with `--dry-run --log-format raw`. `nixpkgs_override=flake` (default) uses `--override-input`; `tack` re-evaluates outputs with `tackOverrides` using `--impure --expr`. These operations never switch/activate generations or write flake/Tack lock files, but report builds can download/build store paths and both operations may refresh fetched inputs.
 
 ## Framing and compatibility
 
@@ -45,6 +45,7 @@ The envelope is `{"schema_version":1,"type":"result","data":{...}}` with these d
 | `kind` | `"info"` |
 | `sunix_version` | SUNix package version string |
 | `backend_api_version` | Integer `1` |
+| `nixpkgs_override` | `"flake"` (default) or `"tack"` |
 | `operations` | `["info", "report", "plan", "demo"]` |
 | `targets` | Two identity objects described below |
 | `preferences` | Boolean `enable_build_plans`, `show_demo`, `use_dux_theme`; nullable `style_css` path |

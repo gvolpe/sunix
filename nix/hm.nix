@@ -19,6 +19,7 @@ let
     nixos_flake = settings.nixosFlake;
     nixpkgs_input = settings.nixpkgsInput;
     nixpkgs_url = settings.nixpkgsUrl;
+    nixpkgs_override = settings.nixpkgsOverride;
     dix_binary = settings.dixBinary;
     style_css = settings.styleCss;
     use_dux_theme = settings.useDuxTheme;
@@ -80,7 +81,17 @@ in
         type = lib.types.str;
         default = "nixpkgs";
         example = "nixpkgs-unstable";
-        description = "Flake input name to override for Home Manager and NixOS builds.";
+        description = "Input path to override for Home Manager and NixOS builds. In Tack mode, the last component names a Tack pin; preceding components traverse ordinary flake inputs.";
+      };
+
+      nixpkgsOverride = lib.mkOption {
+        type = lib.types.enum [ "flake" "tack" ];
+        default = "flake";
+        description = ''
+          Override nixpkgs using standard flake inputs or by re-evaluating the
+          selected flake outputs with tackOverrides. Tack mode requires the
+          target flake to forward tackOverrides to its .tack resolver.
+        '';
       };
 
       nixpkgsUrl = lib.mkOption {

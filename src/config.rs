@@ -3,6 +3,13 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NixpkgsOverride {
+    Flake,
+    Tack,
+}
+
 #[derive(Clone, Debug)]
 pub struct SunixConfig {
     pub flake_dir: PathBuf,
@@ -12,6 +19,7 @@ pub struct SunixConfig {
     pub nixos_flake: String,
     pub nixpkgs_input: String,
     pub nixpkgs_url: String,
+    pub nixpkgs_override: NixpkgsOverride,
     pub dix_binary: Option<PathBuf>,
     pub style_css: Option<PathBuf>,
     pub use_dux_theme: bool,
@@ -81,6 +89,23 @@ fn parse_config(content: &str, source: &Path) -> Result<SunixConfig, String> {
     let home_flake = required_field(&values, "home_flake", source)?;
     let nixos_flake = required_field(&values, "nixos_flake", source)?;
     let nixpkgs_input = default_string_field(&values, "nixpkgs_input", "nixpkgs");
+    let nixpkgs_override = match default_string_field(&values, "nixpkgs_override", "flake").as_str()
+    {
+        "flake" => NixpkgsOverride::Flake,
+        "tack" => NixpkgsOverride::Tack,
+        value => {
+            return Err(format!(
+                "{} has invalid `nixpkgs_override` value `{value}`; expected flake or tack",
+                source.display()
+            ));
+        }
+    };
+    if nixpkgs_input.split('/').any(str::is_empty) {
+        return Err(format!(
+            "{} has invalid `nixpkgs_input`: expected names separated by /",
+            source.display()
+        ));
+    }
     let nixpkgs_url = default_string_field(
         &values,
         "nixpkgs_url",
@@ -100,6 +125,7 @@ fn parse_config(content: &str, source: &Path) -> Result<SunixConfig, String> {
         nixos_flake,
         nixpkgs_input,
         nixpkgs_url,
+        nixpkgs_override,
         dix_binary,
         style_css,
         use_dux_theme,
@@ -283,7 +309,7 @@ mod tests {
 
     #[test]
     fn defaults_nixpkgs_override_when_missing_or_empty() {
-        for optional_fields in ["", "nixpkgs_input=\nnixpkgs_url=\n"] {
+        for optional_fields in ["", "nixpkgs_input=\nnixpkgs_url=\nnixpkgs_override=\n"] {
             let config = parse_config(
                 &format!(
                     "flake_dir=/tmp/flake\nhome_flake=home\nnixos_flake=host\n{optional_fields}"
@@ -293,10 +319,31 @@ mod tests {
             .unwrap();
 
             assert_eq!(config.nixpkgs_input, "nixpkgs");
+            assert_eq!(config.nixpkgs_override, NixpkgsOverride::Flake);
             assert_eq!(
                 config.nixpkgs_url,
                 "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
             );
+        }
+    }
+
+    #[test]
+    fn parses_tack_override_and_rejects_invalid_modes_and_paths() {
+        let base = "flake_dir=/tmp/flake\nhome_flake=home\nnixos_flake=host\n";
+        let config = parse_config(
+            &format!("{base}nixpkgs_override='tack'\nnixpkgs_input=nix-config/nixpkgs\n"),
+            Path::new("sunix.toml"),
+        )
+        .unwrap();
+        assert_eq!(config.nixpkgs_override, NixpkgsOverride::Tack);
+        assert_eq!(config.nixpkgs_input, "nix-config/nixpkgs");
+        for setting in [
+            "nixpkgs_override=unknown",
+            "nixpkgs_input=/nixpkgs",
+            "nixpkgs_input=nix-config//nixpkgs",
+            "nixpkgs_input=nix-config/",
+        ] {
+            assert!(parse_config(&format!("{base}{setting}\n"), Path::new("sunix.toml")).is_err());
         }
     }
 

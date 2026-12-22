@@ -94,6 +94,7 @@ struct Info {
     preferences: Preferences,
     nixpkgs_input: String,
     nixpkgs_url: String,
+    nixpkgs_override: config::NixpkgsOverride,
     dix_binary: PathBuf,
 }
 #[derive(Serialize)]
@@ -249,6 +250,7 @@ fn execute(options: &BackendOptions, logs: mpsc::Sender<String>) -> Result<Data,
             dix_binary: dix::dix_binary(&config).into(),
             nixpkgs_input: config.nixpkgs_input,
             nixpkgs_url: config.nixpkgs_url,
+            nixpkgs_override: config.nixpkgs_override,
             preferences: Preferences {
                 enable_build_plans: config.enable_build_plans,
                 show_demo: config.show_demo,

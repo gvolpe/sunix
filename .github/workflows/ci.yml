@@ -51,3 +51,6 @@ jobs:
       - name: "Nix flake checks ❄️"
         if: matrix.system == 'x86_64-linux'
         run: nix flake check --all-systems
+
+      - name: "Tack override evaluation"
+        run: nix eval --json --file tests/tack-override.nix
